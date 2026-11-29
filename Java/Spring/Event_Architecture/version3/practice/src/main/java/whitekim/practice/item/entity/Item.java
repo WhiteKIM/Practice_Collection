@@ -32,16 +32,18 @@ public class Item {
      * 재고 확보 처리
      * @param purchaseCount - 결제 완료 전 사용가능한 재고를 확인 후 확보
      */
-    public void manageInventory(Long purchaseCount) {
+    public boolean manageInventory(Long purchaseCount) {
         if(purchaseCount <= 0) {
-            throw new InvalidPurchaseException(purchaseCount);
+            return false;
         }
 
         if(itemStock - purchaseCount < 0) {
-            throw new NotEnoughItemStockException(this.itemStock, purchaseCount);
+            return false;
         }
 
         this.itemStock -= purchaseCount;
+
+        return true;
     }
 
     /**

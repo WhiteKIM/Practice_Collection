@@ -3,6 +3,7 @@ package whitekim.practice.item.service;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import whitekim.practice.item.api.ItemGetApi;
 import whitekim.practice.item.api.ItemPurchaseApi;
 import whitekim.practice.item.api.ItemRollbackApi;
 import whitekim.practice.item.exception.NotExistItemException;
@@ -17,9 +18,10 @@ import java.math.BigDecimal;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public class ItemService implements ItemPurchaseApi, ItemRollbackApi {
+public class ItemService implements ItemGetApi<RespItemInfo>, ItemPurchaseApi, ItemRollbackApi {
     private final ItemRepository itemRepository;
 
+    @Override
     public RespItemInfo getItemInfo(Long itemId) {
         Item item = itemRepository
                 .findById(itemId)
@@ -42,14 +44,13 @@ public class ItemService implements ItemPurchaseApi, ItemRollbackApi {
      * @param purchaseCount
      */
     @Override
-    public BigDecimal purchase(Long itemId, Long purchaseCount) {
+    public boolean purchase(Long itemId, Long purchaseCount) {
         Item item = itemRepository
                 .findById(itemId)
                 .orElseThrow(NotExistOrderedItemException::new);
 
-        item.manageInventory(purchaseCount);    // 재고 확인 후 선점
-
-        return item.getPrice().multiply(BigDecimal.valueOf(purchaseCount)); // 금액 반환
+        return item.manageInventory(purchaseCount);    // 재고 확인 후 선점
+//        return item.getPrice().multiply(BigDecimal.valueOf(purchaseCount)); // 금액 반환
     }
 
     /**

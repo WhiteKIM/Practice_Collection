@@ -461,7 +461,7 @@ class PracticeKafkaTest {
                 });
     }
 
-    // 결제성공 이벤트 중복 발송
+    // 결제성공 후 실패 이벤트 발송
     @Test
     void sendPaymentSuccessToFailMessage() throws ExecutionException, InterruptedException, TimeoutException {
         JoinMember joinMember = new JoinMember("test", "test@test.com");

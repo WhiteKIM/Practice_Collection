@@ -6,6 +6,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import whitekim.practice.common.utils.IdempotencyKeyUtils;
+import whitekim.practice.item.api.ItemGetApi;
+import whitekim.practice.item.dto.response.RespItemInfo;
 import whitekim.practice.item.exception.NotEnoughItemStockException;
 import whitekim.practice.member.exception.NotExistMemberException;
 import whitekim.practice.item.api.ItemPurchaseApi;
@@ -27,6 +29,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class OrderService {
     private final MemberExistApi memberExistApi;
+    private final ItemGetApi<RespItemInfo> itemGetApi;
     private final ItemPurchaseApi itemPurchaseApi;
     private final ItemRollbackApi itemRollbackApi;
     private final OrderRepository orderRepository;
@@ -58,7 +61,14 @@ public class OrderService {
 
         // 주문 전 아이템 재고 확보
         // 주문 전 예샹결제 금액 반환
-        BigDecimal purchasePrice = itemPurchaseApi.purchase(orderInfo.itemId(), orderInfo.purchaseCount());
+        BigDecimal purchasePrice = itemGetApi
+                .getItemInfo(orderInfo.itemId())
+                .itemPrice().multiply(BigDecimal.valueOf(orderInfo.purchaseCount()));
+        boolean isPurchaseAvailable = itemPurchaseApi.purchase(orderInfo.itemId(), orderInfo.purchaseCount());
+
+        if(!isPurchaseAvailable) {
+            throw new NotEnoughItemStockException(order.getItemId(), orderInfo.purchaseCount());
+        }
 
         // 메시지 키 생성
         String key = IdempotencyKeyUtils.generateKey(order.getId());
@@ -88,9 +98,7 @@ public class OrderService {
 
             // 재고를 반환했으므로 다시 확보 시도
             // 아이템 재고 확보 시도
-            try {
-                itemPurchaseApi.purchase(order.getItemId(), order.getPurchaseCount());
-            } catch (NotEnoughItemStockException e) {
+            if(!itemPurchaseApi.purchase(order.getItemId(), order.getPurchaseCount())) {
                 order.changeOrderStatus(OrderStatus.STOCK_RESERVATION_FAILED);
             }
 
