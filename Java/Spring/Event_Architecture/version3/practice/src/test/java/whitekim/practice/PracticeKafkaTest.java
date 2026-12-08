@@ -7,7 +7,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.modulith.core.ApplicationModules;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import whitekim.practice.common.config.AppConfig;
 import whitekim.practice.common.event.OrderRequestPaymentEvent;
@@ -43,6 +46,18 @@ import static org.mockito.Mockito.verify;
 @EnableKafka
 @Slf4j
 @SpringBootTest
+@DirtiesContext(classMode =
+        DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+@EmbeddedKafka(
+        partitions = 3,
+        topics = {
+                "order-request-payment-event",
+                "payment-success-event",
+                "payment-failed-event"
+        },
+        bootstrapServersProperty = "spring.kafka.bootstrap-servers"
+)
+@ActiveProfiles("test")
 class PracticeKafkaTest {
     @Autowired
     private ItemService itemService;
@@ -122,6 +137,10 @@ class PracticeKafkaTest {
         Long itemId = itemService.registerItemInfo(itemForm);
         Long orderId = orderService.processOrder(new ReqOrderInfo(itemId, memberId, 1L));
 
+        String key = IdempotencyKeyUtils.generateKey(orderId);
+        verify(orderEventListener, timeout(30000))
+                .failedPaymentProcess(new PaymentFailedEvent(orderId), key);
+
         await()
                 .atMost(Duration.ofSeconds(15))
                 .untilAsserted(() -> {
@@ -132,10 +151,6 @@ class PracticeKafkaTest {
 
                     assertThat(payments).hasSize(0);
                     assertThat(orderInfo.orderStatus()).isEqualTo(OrderStatus.FAILED);
-
-                    String key = IdempotencyKeyUtils.generateKey(orderId);
-                    verify(orderEventListener, timeout(30000))
-                            .failedPaymentProcess(new PaymentFailedEvent(orderId), key);
                 });
     }
 

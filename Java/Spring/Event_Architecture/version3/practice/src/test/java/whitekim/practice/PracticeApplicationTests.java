@@ -5,7 +5,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.modulith.core.ApplicationModules;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 import whitekim.practice.common.config.AppConfig;
 import whitekim.practice.item.exception.NotEnoughItemStockException;
@@ -17,7 +20,6 @@ import whitekim.practice.member.service.MemberService;
 import whitekim.practice.order.dto.request.ReqOrderInfo;
 import whitekim.practice.order.dto.response.RespOrderInfo;
 import whitekim.practice.order.service.OrderService;
-import whitekim.practice.order.type.OrderStatus;
 import whitekim.practice.payment.dto.response.RespPaymentInfo;
 import whitekim.practice.payment.service.PaymentService;
 
@@ -28,6 +30,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
+@DirtiesContext(classMode =
+		DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+@EmbeddedKafka(
+		partitions = 3,
+		topics = {
+				"order-request-payment-event",
+				"payment-success-event",
+				"payment-failed-event"
+		},
+		bootstrapServersProperty = "spring.kafka.bootstrap-servers"
+)
+@ActiveProfiles("test")
 class PracticeApplicationTests {
 	@Autowired
 	private ItemService itemService;
@@ -85,40 +99,6 @@ class PracticeApplicationTests {
 		ReqOrderInfo reqOrderInfo = new ReqOrderInfo(itemId, memberId, 2L);
 		assertThatThrownBy(() -> orderService.processOrder(reqOrderInfo))
 				.isInstanceOf(NotEnoughItemStockException.class);
-	}
-
-	/**
-	 * ③ 정상 주문
-	 * → Payment 생성
-	 * → paymentId 존재
-	 * → purchasePrice 존재
-	 * → OrderStatus APPROVED
-	 * → 재고 감소
-	 */
-	@Test
-	void scenario3() {
-		JoinMember joinMember = new JoinMember("test", "test@test.com");
-		RegisterItemForm itemForm = new RegisterItemForm(10L, "사과", BigDecimal.valueOf(1000));
-
-		Long memberId = memberService.joinMember(joinMember);
-		Long itemId = itemService.registerItemInfo(itemForm);
-
-		ReqOrderInfo reqOrderInfo = new ReqOrderInfo(itemId, memberId, 2L);
-		Long orderId = orderService.processOrder(reqOrderInfo);
-
-		RespItemInfo itemInfo = itemService.getItemInfo(itemId);
-		RespOrderInfo orderInfo = orderService.getOrderInfo(orderId);
-		RespPaymentInfo paymentInfo = paymentService.getPaymentInfo(orderInfo.paymentId());
-
-		// 재고 정상감소
-		assertThat(itemInfo.itemStock()).isEqualTo(8L);
-
-		// 결제 처리 성공 및 결제금액 확인
-		assertThat(paymentInfo.chargePrice())
-				.isEqualByComparingTo(BigDecimal.valueOf(2000));
-
-		// 주문상태 : 승인
-		assertThat(orderInfo.orderStatus()).isEqualTo(OrderStatus.APPROVED);
 	}
 
 	/**
@@ -183,59 +163,7 @@ class PracticeApplicationTests {
 		assertThat(itemInfo.itemStock()).isEqualTo(1L);
 	}
 	/* ====================== PHASE 0 END================================================*/
-	/* ====================== PHASE 1 ===================================================*/
 
-	// 주문 결제처리 완료 => 주문상태 : 승인 | 결제 ID 세팅
-	@Test
-	void scenario6() {
-		// 결제처리 : 가능
-		config.changePaymentState(true);
-
-		// 데이터 생성
-		JoinMember joinMember = new JoinMember("test", "test@test.com");
-		RegisterItemForm itemForm = new RegisterItemForm(1L, "사과", BigDecimal.valueOf(1000));
-
-		Long memberId = memberService.joinMember(joinMember);
-		Long itemId = itemService.registerItemInfo(itemForm);
-
-		Long orderId = orderService.processOrder(new ReqOrderInfo(itemId, memberId, 1L));
-		RespOrderInfo orderInfo = orderService.getOrderInfo(orderId);
-
-		assertThat(orderId).isNotNull();
-		assertThat(orderInfo.orderStatus()).isEqualTo(OrderStatus.APPROVED);
-		assertThat(orderInfo.paymentId()).isNotNull();
-	}
-
-	// 주문 결제처리 실패 => 주문상태 : 실패 | 결제정보 : X
-	@Test
-	void scenario7() {
-		// 결제처리 : 불가능
-		config.changePaymentState(false);
-
-		// 데이터 생성
-		JoinMember joinMember = new JoinMember("test", "test@test.com");
-		RegisterItemForm itemForm = new RegisterItemForm(1L, "사과", BigDecimal.valueOf(1000));
-
-		Long memberId = memberService.joinMember(joinMember);
-		Long itemId = itemService.registerItemInfo(itemForm);
-
-		Long orderId = orderService.processOrder(new ReqOrderInfo(itemId, memberId, 1L));
-		RespOrderInfo orderInfo = orderService.getOrderInfo(orderId);
-
-		assertThat(orderId).isNotNull();
-		assertThat(orderInfo.orderStatus()).isEqualTo(OrderStatus.FAILED);
-
-		List<RespPaymentInfo> allPaymentInfo = paymentService.getAllPaymentInfo();
-
-		// 생성된 결제 X
-		assertThat(allPaymentInfo.size()).isEqualTo(0);
-
-		// 아이템 재고 원복 확인
-		RespItemInfo itemInfo = itemService.getItemInfo(itemId);
-		assertThat(itemInfo.itemStock()).isEqualTo(1L);
-	}
-
-	/* ====================== PHASE 1  END ===================================================*/
 	/* ====================== PHASE 2  START ==================================================*/
 	@Test
 	void verifyModularity() {
