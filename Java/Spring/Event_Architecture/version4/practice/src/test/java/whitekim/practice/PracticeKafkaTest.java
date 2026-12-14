@@ -543,4 +543,7 @@ class PracticeKafkaTest {
                     assertThat(itemInfo.itemStock()).isEqualTo(0);
                 });
     }
+
+
+    /* ================================= Practice 4 ============================================================================ */
 }

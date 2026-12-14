@@ -8,11 +8,7 @@ import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
-import whitekim.practice.common.event.PaymentFailedEvent;
-import whitekim.practice.common.event.PaymentSuccessEvent;
-import whitekim.practice.order.dto.response.RespOrderInfo;
-import whitekim.practice.order.service.OrderService;
-import whitekim.practice.order.type.OrderStatus;
+import whitekim.practice.order.api.OrderGetStatusApi;
 import whitekim.practice.outbox.api.OutboxEventSelectApi;
 import whitekim.practice.outbox.dto.response.ResOutboxEventInfo;
 import whitekim.practice.payment.exception.InvalidPaymentException;
@@ -20,18 +16,15 @@ import whitekim.practice.payment.dto.request.ChargePaymentInfo;
 import whitekim.practice.common.event.OrderRequestPaymentEvent;
 import whitekim.practice.payment.service.PaymentService;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class PaymentEventListener {
     private final PaymentService paymentService;
-    private final OrderService orderService;
+    private final OrderGetStatusApi orderGetStatusApi;
 
     private final OutboxEventSelectApi outboxEventSelectApi;
     private final ObjectMapper om;
@@ -51,9 +44,7 @@ public class PaymentEventListener {
             return;
         }
 
-        RespOrderInfo orderInfo = orderService.getOrderInfo(requestEvent.orderId());
-
-        if(orderInfo.orderStatus() != OrderStatus.WAITING) {
+        if(orderGetStatusApi.getOrderStatus(requestEvent.orderId())) {
             // 이미 처리된 진행
             log.info("[Payment] 이미 결제가 완료된 주문정보입니다. | 주문ID : {}, 청구금액 : {}", requestEvent.orderId(), requestEvent.chargeAmount());
             return;

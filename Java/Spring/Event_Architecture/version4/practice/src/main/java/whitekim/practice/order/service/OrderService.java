@@ -14,7 +14,7 @@ import whitekim.practice.member.exception.NotExistMemberException;
 import whitekim.practice.item.api.ItemPurchaseApi;
 import whitekim.practice.item.api.ItemRollbackApi;
 import whitekim.practice.member.api.MemberExistApi;
-import whitekim.practice.order.api.OrderSelectApi;
+import whitekim.practice.order.api.OrderGetStatusApi;
 import whitekim.practice.order.exception.NotExistOrderException;
 import whitekim.practice.order.dto.request.ReqOrderInfo;
 import whitekim.practice.order.dto.response.RespOrderInfo;
@@ -23,7 +23,6 @@ import whitekim.practice.order.repository.OrderRepository;
 import whitekim.practice.order.type.OrderStatus;
 import whitekim.practice.common.event.OrderRequestPaymentEvent;
 import whitekim.practice.outbox.api.OutboxEventSaveApi;
-import whitekim.practice.outbox.api.OutboxEventSelectApi;
 import whitekim.practice.outbox.dto.request.ReqOutboxEventInfo;
 
 import java.math.BigDecimal;
@@ -32,7 +31,7 @@ import java.util.List;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public class OrderService implements OrderSelectApi {
+public class OrderService implements OrderGetStatusApi {
     private final MemberExistApi memberExistApi;
     private final ItemGetApi<RespItemInfo> itemGetApi;
     private final ItemPurchaseApi itemPurchaseApi;
@@ -48,7 +47,6 @@ public class OrderService implements OrderSelectApi {
     // phase 3
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
-    @Override
     public RespOrderInfo getOrderInfo(Long orderId) {
         Order order = orderRepository
                 .findById(orderId)
@@ -136,6 +134,7 @@ public class OrderService implements OrderSelectApi {
     }
 
     // 주문에 대한 처리 상태 반환
+    @Override
     public boolean getOrderStatus(Long orderId) {
         Order order =
                 orderRepository.findById(orderId).orElseThrow(() -> new NotExistOrderException(orderId));

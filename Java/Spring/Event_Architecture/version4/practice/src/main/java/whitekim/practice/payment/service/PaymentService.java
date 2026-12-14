@@ -54,8 +54,7 @@ public class PaymentService {
             outboxEventSaveApi.saveEvent(new ReqOutboxEventInfo("payment-failed-event", om.writeValueAsString(paymentFailedEvent)));
 
             kafkaTemplate.send("payment-failed-event", key, paymentFailedEvent);
-
-            throw new InvalidPaymentException("현재 결제를 처리할 수 없습니다.");
+            return;
         }
 
         Payment payment = chargeInfo.toEntity();
