@@ -5,6 +5,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 import whitekim.practice.common.utils.IdempotencyKeyUtils;
 import whitekim.practice.item.api.ItemGetApi;
 import whitekim.practice.item.dto.response.RespItemInfo;
@@ -20,6 +21,9 @@ import whitekim.practice.order.entity.Order;
 import whitekim.practice.order.repository.OrderRepository;
 import whitekim.practice.order.type.OrderStatus;
 import whitekim.practice.common.event.OrderRequestPaymentEvent;
+import whitekim.practice.outbox.api.OutboxEventSaveApi;
+import whitekim.practice.outbox.api.OutboxEventSelectApi;
+import whitekim.practice.outbox.dto.request.ReqOutboxEventInfo;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -33,6 +37,12 @@ public class OrderService {
     private final ItemPurchaseApi itemPurchaseApi;
     private final ItemRollbackApi itemRollbackApi;
     private final OrderRepository orderRepository;
+
+    // OUTBOX
+    private final OutboxEventSaveApi outboxEventSaveApi;
+
+    // OM
+    private final ObjectMapper om;
 
     // phase 3
     private final KafkaTemplate<String, Object> kafkaTemplate;
@@ -72,9 +82,13 @@ public class OrderService {
 
         // 메시지 키 생성
         String key = IdempotencyKeyUtils.generateKey(order.getId());
+        OrderRequestPaymentEvent requestPaymentEvent = new OrderRequestPaymentEvent(order.getId(), order.getMemberId(), purchasePrice);
+
+        // 이벤트 저장
+        outboxEventSaveApi.saveEvent(new ReqOutboxEventInfo("order-request-payment-event", om.writeValueAsString(requestPaymentEvent)));
 
         // 청구 전송
-        kafkaTemplate.send("order-request-payment-event", key, new OrderRequestPaymentEvent(order.getId(), order.getMemberId(), purchasePrice));
+        kafkaTemplate.send("order-request-payment-event", key, requestPaymentEvent);
 
         return order.getId();
     }

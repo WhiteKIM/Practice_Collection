@@ -5,8 +5,12 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 import whitekim.practice.common.config.AppConfig;
 import whitekim.practice.common.utils.IdempotencyKeyUtils;
+import whitekim.practice.outbox.api.OutboxEventSaveApi;
+import whitekim.practice.outbox.api.OutboxEventSelectApi;
+import whitekim.practice.outbox.dto.request.ReqOutboxEventInfo;
 import whitekim.practice.payment.exception.InvalidPaymentException;
 import whitekim.practice.payment.dto.request.ChargePaymentInfo;
 import whitekim.practice.payment.dto.response.RespPaymentInfo;
@@ -25,6 +29,10 @@ public class PaymentService {
     private final PaymentRepository paymentRepository;
     private final AppConfig config;
 
+    // OUTBOX
+    private final OutboxEventSaveApi outboxEventSaveApi;
+    private final ObjectMapper om;
+
     // phase 3
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
@@ -39,10 +47,13 @@ public class PaymentService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void chargePayment(ChargePaymentInfo chargeInfo) {
         if(!config.isAvailableProcessPayment()) {
-            // 메시지 키 생성
+            // 이벤트 저장 및 발행
             String key = IdempotencyKeyUtils.generateKey(chargeInfo.orderId());
+            PaymentFailedEvent paymentFailedEvent = new PaymentFailedEvent(chargeInfo.orderId());
 
-            kafkaTemplate.send("payment-failed-event", key, new PaymentFailedEvent(chargeInfo.orderId()));
+            outboxEventSaveApi.saveEvent(new ReqOutboxEventInfo("payment-failed-event", om.writeValueAsString(paymentFailedEvent)));
+
+            kafkaTemplate.send("payment-failed-event", key, paymentFailedEvent);
 
             throw new InvalidPaymentException("현재 결제를 처리할 수 없습니다.");
         }
@@ -50,12 +61,16 @@ public class PaymentService {
         Payment payment = chargeInfo.toEntity();
         payment.changePaymentStatus(PaymentStatus.CONFIRM);
 
-        // 메시지 키 생성
+
         Payment paymentResult = paymentRepository.save(payment);
 
+        // 이벤트 저장 및 발행
         String key = IdempotencyKeyUtils.generateKey(chargeInfo.orderId());
+        PaymentSuccessEvent paymentSuccessEvent = new PaymentSuccessEvent(chargeInfo.orderId(), paymentResult.getId(), chargeInfo.chargePrice());
 
-        kafkaTemplate.send("payment-success-event", key, new PaymentSuccessEvent(chargeInfo.orderId(), paymentResult.getId(), chargeInfo.chargePrice()));
+        outboxEventSaveApi.saveEvent(new ReqOutboxEventInfo("payment-success-event", om.writeValueAsString(paymentSuccessEvent)));
+
+        kafkaTemplate.send("payment-success-event", key, paymentSuccessEvent);
     }
 
     public List<RespPaymentInfo> getAllPaymentInfo() {
