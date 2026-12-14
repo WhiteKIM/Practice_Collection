@@ -7,5 +7,4 @@ public record OrderRequestPaymentEvent(
         Long orderId,
         Long memberId,
         BigDecimal chargeAmount
-) {
-}
+) { }

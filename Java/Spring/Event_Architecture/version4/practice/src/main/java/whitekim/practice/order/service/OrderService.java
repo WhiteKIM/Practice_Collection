@@ -14,6 +14,7 @@ import whitekim.practice.member.exception.NotExistMemberException;
 import whitekim.practice.item.api.ItemPurchaseApi;
 import whitekim.practice.item.api.ItemRollbackApi;
 import whitekim.practice.member.api.MemberExistApi;
+import whitekim.practice.order.api.OrderSelectApi;
 import whitekim.practice.order.exception.NotExistOrderException;
 import whitekim.practice.order.dto.request.ReqOrderInfo;
 import whitekim.practice.order.dto.response.RespOrderInfo;
@@ -31,7 +32,7 @@ import java.util.List;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public class OrderService {
+public class OrderService implements OrderSelectApi {
     private final MemberExistApi memberExistApi;
     private final ItemGetApi<RespItemInfo> itemGetApi;
     private final ItemPurchaseApi itemPurchaseApi;
@@ -47,6 +48,7 @@ public class OrderService {
     // phase 3
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
+    @Override
     public RespOrderInfo getOrderInfo(Long orderId) {
         Order order = orderRepository
                 .findById(orderId)

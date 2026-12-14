@@ -10,6 +10,9 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 import whitekim.practice.common.event.PaymentFailedEvent;
 import whitekim.practice.common.event.PaymentSuccessEvent;
+import whitekim.practice.order.dto.response.RespOrderInfo;
+import whitekim.practice.order.service.OrderService;
+import whitekim.practice.order.type.OrderStatus;
 import whitekim.practice.outbox.api.OutboxEventSelectApi;
 import whitekim.practice.outbox.dto.response.ResOutboxEventInfo;
 import whitekim.practice.payment.exception.InvalidPaymentException;
@@ -28,6 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 public class PaymentEventListener {
     private final PaymentService paymentService;
+    private final OrderService orderService;
 
     private final OutboxEventSelectApi outboxEventSelectApi;
     private final ObjectMapper om;
@@ -41,7 +45,15 @@ public class PaymentEventListener {
         log.info("[Payment] 결제 처리 진행 | 주문ID : {}, 청구금액 : {}", requestEvent.orderId(), requestEvent.chargeAmount());
         log.info("[Payment] 결제 처리 진행 | 카프카키 : {}", paymentKey);
 
-        if(isExistEvent("order-request-payment-event", requestEvent)) {
+        if(!isExistEvent("order-request-payment-event", requestEvent)) {
+            // 이미 처리된 진행
+            log.info("[Payment] 저장된 주문 이벤트가 존재하지 않습니다. | 주문ID : {}, 청구금액 : {}", requestEvent.orderId(), requestEvent.chargeAmount());
+            return;
+        }
+
+        RespOrderInfo orderInfo = orderService.getOrderInfo(requestEvent.orderId());
+
+        if(orderInfo.orderStatus() != OrderStatus.WAITING) {
             // 이미 처리된 진행
             log.info("[Payment] 이미 결제가 완료된 주문정보입니다. | 주문ID : {}, 청구금액 : {}", requestEvent.orderId(), requestEvent.chargeAmount());
             return;
@@ -54,10 +66,17 @@ public class PaymentEventListener {
         }
     }
 
-    private boolean isExistEvent(String eventName, Object event) {
+    /**
+     * 이벤트 저장여부 조회
+     * @param eventName - 이벤트명
+     * @param event     - 비교 이벤트
+     * @return
+     */
+    private boolean isExistEvent(String eventName, OrderRequestPaymentEvent event) {
         List<ResOutboxEventInfo> eventList = outboxEventSelectApi.getEventListbyName(eventName);
+
         return eventList.stream()
-                .map(e -> om.convertValue(e.eventContent(), OrderRequestPaymentEvent.class))
+                .map(e -> om.readValue(e.eventContent(), OrderRequestPaymentEvent.class))
                 .anyMatch(e -> Objects.equals(e, event));
     }
 }

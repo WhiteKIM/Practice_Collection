@@ -39,6 +39,15 @@ public class OrderEventListener {
     ) {
         boolean isCompleteOrderPayment = orderService.getOrderStatus(successEvent.orderId());
 
+        if(!isExistEvent("payment-success-event", successEvent)) {
+            log.info("[Payment] 확인되지 않은 결제정보입니다. | 주문 ID : {}, 결제 ID : {}, 결제 금액 : {}",
+                    successEvent.orderId(),
+                    successEvent.paymentId(),
+                    successEvent.chargeAmount()
+            );
+            return;
+        }
+
         // 키가 이미 등록되어 있고, 주문 상태가 이미 완료된 경우
         if(isExistEvent("payment-success-event", successEvent) && isCompleteOrderPayment) {
             log.info("[Payment] 이미 처리 완료된 주문입니다. | 주문 ID : {}, 결제 ID : {}, 결제 금액 : {}",
@@ -65,8 +74,8 @@ public class OrderEventListener {
             @Payload PaymentFailedEvent failedEvent,
             @Header(KafkaHeaders.RECEIVED_KEY) String failedOrderKey
     ) {
-        if(isExistEvent("payment-failed-event", failedEvent)) {
-            log.info("[Payment] 이미 처리 완료된 주문입니다. | 주문 ID : {}", failedEvent.orderId());
+        if(!isExistEvent("payment-failed-event", failedEvent)) {
+            log.info("[Payment] 확인할 수 없는 실패정보입니다. | 주문 ID : {}", failedEvent.orderId());
             return;
         }
 
@@ -76,15 +85,21 @@ public class OrderEventListener {
         orderService.processFailedPayment(failedEvent.orderId());
     }
 
+    /**
+     * 이벤트 저장여부 조회
+     * @param eventName - 이벤트명
+     * @param event     - 비교할 이벤트정보
+     * @return
+     */
     private boolean isExistEvent(String eventName, Object event) {
         List<ResOutboxEventInfo> eventList = outboxEventSelectApi.getEventListbyName(eventName);
 
         switch (event) {
             case PaymentFailedEvent failed:
-                return eventList.stream().map(e -> om.convertValue(e.eventContent(), PaymentFailedEvent.class))
+                return eventList.stream().map(e -> om.readValue(e.eventContent(), PaymentFailedEvent.class))
                         .anyMatch(e-> Objects.equals(e, event));
             case PaymentSuccessEvent successEvent:
-                return eventList.stream().map(e -> om.convertValue(e.eventContent(), PaymentSuccessEvent.class))
+                return eventList.stream().map(e -> om.readValue(e.eventContent(), PaymentSuccessEvent.class))
                         .anyMatch(e-> Objects.equals(e, event));
             default:
                 break;
