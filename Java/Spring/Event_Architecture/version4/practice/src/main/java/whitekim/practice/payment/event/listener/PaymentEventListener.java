@@ -38,7 +38,7 @@ public class PaymentEventListener {
         log.info("[Payment] 결제 처리 진행 | 주문ID : {}, 청구금액 : {}", requestEvent.orderId(), requestEvent.chargeAmount());
         log.info("[Payment] 결제 처리 진행 | 카프카키 : {}", paymentKey);
 
-        if(!isExistEvent("order-request-payment-event", requestEvent)) {
+        if(!isExistEvent("order-request-payment-event", paymentKey)) {
             // 이미 처리된 진행
             log.info("[Payment] 저장된 주문 이벤트가 존재하지 않습니다. | 주문ID : {}, 청구금액 : {}", requestEvent.orderId(), requestEvent.chargeAmount());
             return;
@@ -60,14 +60,14 @@ public class PaymentEventListener {
     /**
      * 이벤트 저장여부 조회
      * @param eventName - 이벤트명
-     * @param event     - 비교 이벤트
+     * @param key       - 비교 멱등키
      * @return
      */
-    private boolean isExistEvent(String eventName, OrderRequestPaymentEvent event) {
+    private boolean isExistEvent(String eventName, String key) {
         List<ResOutboxEventInfo> eventList = outboxEventSelectApi.getEventListbyName(eventName);
 
         return eventList.stream()
-                .map(e -> om.readValue(e.eventContent(), OrderRequestPaymentEvent.class))
-                .anyMatch(e -> Objects.equals(e, event));
+                .map(ResOutboxEventInfo::idempotentKey)
+                .anyMatch(k -> k.equals(key));
     }
 }

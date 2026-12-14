@@ -51,7 +51,7 @@ public class PaymentService {
             String key = IdempotencyKeyUtils.generateKey(chargeInfo.orderId());
             PaymentFailedEvent paymentFailedEvent = new PaymentFailedEvent(chargeInfo.orderId());
 
-            outboxEventSaveApi.saveEvent(new ReqOutboxEventInfo("payment-failed-event", om.writeValueAsString(paymentFailedEvent)));
+            outboxEventSaveApi.saveEvent(new ReqOutboxEventInfo(key, "payment-failed-event", om.writeValueAsString(paymentFailedEvent)));
 
             kafkaTemplate.send("payment-failed-event", key, paymentFailedEvent);
             return;
@@ -67,7 +67,7 @@ public class PaymentService {
         String key = IdempotencyKeyUtils.generateKey(chargeInfo.orderId());
         PaymentSuccessEvent paymentSuccessEvent = new PaymentSuccessEvent(chargeInfo.orderId(), paymentResult.getId(), chargeInfo.chargePrice());
 
-        outboxEventSaveApi.saveEvent(new ReqOutboxEventInfo("payment-success-event", om.writeValueAsString(paymentSuccessEvent)));
+        outboxEventSaveApi.saveEvent(new ReqOutboxEventInfo(key, "payment-success-event", om.writeValueAsString(paymentSuccessEvent)));
 
         kafkaTemplate.send("payment-success-event", key, paymentSuccessEvent);
     }

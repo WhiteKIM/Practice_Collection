@@ -85,7 +85,7 @@ public class OrderService implements OrderGetStatusApi {
         OrderRequestPaymentEvent requestPaymentEvent = new OrderRequestPaymentEvent(order.getId(), order.getMemberId(), purchasePrice);
 
         // 이벤트 저장
-        outboxEventSaveApi.saveEvent(new ReqOutboxEventInfo("order-request-payment-event", om.writeValueAsString(requestPaymentEvent)));
+        outboxEventSaveApi.saveEvent(new ReqOutboxEventInfo(key, "order-request-payment-event", om.writeValueAsString(requestPaymentEvent)));
 
         // 청구 전송
         kafkaTemplate.send("order-request-payment-event", key, requestPaymentEvent);

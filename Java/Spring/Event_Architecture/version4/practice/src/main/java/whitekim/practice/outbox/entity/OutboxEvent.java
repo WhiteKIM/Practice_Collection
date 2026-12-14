@@ -14,10 +14,12 @@ public class OutboxEvent {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    private String idempotentKey;   // 이벤트 멱등키
     private String eventName;       // 이벤트명
     private String eventContent;    // JSON 문자열
 
-    public OutboxEvent(String eventName, String eventContent) {
+    public OutboxEvent(String idempotentKey,String eventName, String eventContent) {
+        this.idempotentKey = idempotentKey;
         this.eventName = eventName;
         this.eventContent = eventContent;
     }
