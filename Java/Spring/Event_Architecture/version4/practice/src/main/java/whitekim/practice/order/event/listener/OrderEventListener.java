@@ -39,6 +39,13 @@ public class OrderEventListener {
     ) {
         boolean isCompleteOrderPayment = orderService.getOrderStatus(successEvent.orderId());
 
+        // 성공 -> 성공
+        // 성공 -> 실패
+        // 실패 -> 실패
+        // 실패 -> 성공
+        //     └ 성공(재고확보 성공) -> PENDING_RESOLUTION
+        //     └ 성공(재고확보 실패) -> STOCK_RESERVATION_FAILED
+
         if(!isExistEvent("payment-success-event", successOrderKey)) {
             // 이벤트 발행 성공 | 트랜잭션 실패
             log.info("[Payment] 확인되지 않은 결제정보입니다. | 주문 ID : {}, 결제 ID : {}, 결제 금액 : {}",
@@ -58,6 +65,8 @@ public class OrderEventListener {
             );
             return;
         }
+
+        // 실패 -> 결제 성공 고려
 
         log.info("[Payment] 결제 성공 | 주문 ID : {}, 결제 ID : {}, 결제 금액 : {}",
                 successEvent.orderId(),
