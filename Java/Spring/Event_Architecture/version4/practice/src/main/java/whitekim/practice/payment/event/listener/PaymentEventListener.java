@@ -27,7 +27,6 @@ public class PaymentEventListener {
     private final OrderGetStatusApi orderGetStatusApi;
 
     private final OutboxEventSelectApi outboxEventSelectApi;
-    private final ObjectMapper om;
 
     // 결제처리 진행
     @KafkaListener(topics = "order-request-payment-event")
@@ -39,13 +38,13 @@ public class PaymentEventListener {
         log.info("[Payment] 결제 처리 진행 | 카프카키 : {}", paymentKey);
 
         if(!isExistEvent("order-request-payment-event", paymentKey)) {
-            // 이미 처리된 진행
+            // 이벤트 발행 성공, 트랜잭션 처리 실패
             log.info("[Payment] 저장된 주문 이벤트가 존재하지 않습니다. | 주문ID : {}, 청구금액 : {}", requestEvent.orderId(), requestEvent.chargeAmount());
             return;
         }
 
         if(orderGetStatusApi.getOrderStatus(requestEvent.orderId())) {
-            // 이미 처리된 진행
+            // 중복 발행 의심
             log.info("[Payment] 이미 결제가 완료된 주문정보입니다. | 주문ID : {}, 청구금액 : {}", requestEvent.orderId(), requestEvent.chargeAmount());
             return;
         }

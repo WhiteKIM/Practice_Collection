@@ -40,6 +40,7 @@ public class OrderEventListener {
         boolean isCompleteOrderPayment = orderService.getOrderStatus(successEvent.orderId());
 
         if(!isExistEvent("payment-success-event", successOrderKey)) {
+            // 이벤트 발행 성공 | 트랜잭션 실패
             log.info("[Payment] 확인되지 않은 결제정보입니다. | 주문 ID : {}, 결제 ID : {}, 결제 금액 : {}",
                     successEvent.orderId(),
                     successEvent.paymentId(),
