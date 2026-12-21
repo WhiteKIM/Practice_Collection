@@ -45,7 +45,7 @@ public class OrderService implements OrderGetStatusApi {
     private final ObjectMapper om;
 
     // phase 3
-    private final KafkaTemplate<String, Object> kafkaTemplate;
+//    private final KafkaTemplate<String, Object> kafkaTemplate;
 
     public RespOrderInfo getOrderInfo(Long orderId) {
         Order order = orderRepository
@@ -88,7 +88,7 @@ public class OrderService implements OrderGetStatusApi {
         outboxEventSaveApi.saveEvent(new ReqOutboxEventInfo(key, "order-request-payment-event", om.writeValueAsString(requestPaymentEvent)));
 
         // 청구 전송
-        kafkaTemplate.send("order-request-payment-event", key, requestPaymentEvent);
+//        kafkaTemplate.send("order-request-payment-event", key, requestPaymentEvent);  // 이벤트 퍼블리셔로 이동 예정
 
         return order.getId();
     }

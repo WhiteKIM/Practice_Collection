@@ -12,7 +12,12 @@ import java.time.LocalDateTime;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@Table(name = "tb_payment")
+@Table(name = "tb_payment", uniqueConstraints = {
+        @UniqueConstraint(
+                name = "unq_idempotent_key",
+                columnNames = {"idempotentKey"}
+        )
+})
 public class Payment {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -28,6 +33,9 @@ public class Payment {
 
     private Long memberId;
     private BigDecimal chargePrice;
+
+    @Setter
+    private String idempotentKey;   // 멱등키
 
     public Payment(Long memberId, BigDecimal chargePrice) {
         this.memberId = memberId;
