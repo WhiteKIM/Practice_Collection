@@ -54,7 +54,6 @@ public class PaymentService {
 
         // 결제정보 생성
         Payment payment = chargeInfo.toEntity();
-        payment.changePaymentStatus(PaymentStatus.CONFIRM);
         payment.setIdempotentKey(key);
 
         Payment paymentResult = paymentRepository.saveAndFlush(payment);
@@ -69,6 +68,7 @@ public class PaymentService {
             return;
         }
 
+        payment.changePaymentStatus(PaymentStatus.CONFIRM);
         PaymentSuccessEvent paymentSuccessEvent = new PaymentSuccessEvent(chargeInfo.orderId(), paymentResult.getId(), chargeInfo.chargePrice());
         outboxEventSaveApi.saveEvent(new ReqOutboxEventInfo(key, "payment-success-event", om.writeValueAsString(paymentSuccessEvent)));
     }

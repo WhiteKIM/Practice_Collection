@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
+import whitekim.practice.common.config.AppConfig;
 import whitekim.practice.common.utils.IdempotencyKeyUtils;
 import whitekim.practice.item.api.ItemGetApi;
 import whitekim.practice.item.dto.response.RespItemInfo;
@@ -44,6 +45,9 @@ public class OrderService implements OrderGetStatusApi {
     // OM
     private final ObjectMapper om;
 
+    //@NOTE 테스트용도
+    private final AppConfig config;
+
     // phase 3
 //    private final KafkaTemplate<String, Object> kafkaTemplate;
 
@@ -78,6 +82,11 @@ public class OrderService implements OrderGetStatusApi {
 
         if(!isPurchaseAvailable) {
             throw new NotEnoughItemStockException(order.getItemId(), orderInfo.purchaseCount());
+        }
+
+        //@NOTE : 테스트용도
+        if(!config.isAvailableProcessPayment()) {
+            throw new RuntimeException();
         }
 
         // 메시지 키 생성

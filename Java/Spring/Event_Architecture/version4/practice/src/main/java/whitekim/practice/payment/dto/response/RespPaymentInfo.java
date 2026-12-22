@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 public record RespPaymentInfo(
         Long memberId,
         BigDecimal chargePrice,
+        String idempotentKey,
         PaymentStatus status,
         LocalDateTime atCreatedTime,
         LocalDateTime atFailedTime,
@@ -19,6 +20,7 @@ public record RespPaymentInfo(
         return new RespPaymentInfo(
                 payment.getMemberId(),
                 payment.getChargePrice(),
+                payment.getIdempotentKey(),
                 payment.getStatus(),
                 payment.getAtCreatedTime(),
                 payment.getAtFailedTime(),
