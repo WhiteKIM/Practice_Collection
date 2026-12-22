@@ -21,6 +21,10 @@ import whitekim.practice.order.type.OrderStatus;
 import whitekim.practice.outbox.dto.request.ReqOutboxEventInfo;
 import whitekim.practice.outbox.dto.response.ResOutboxEventInfo;
 import whitekim.practice.outbox.service.OutboxService;
+import whitekim.practice.payment.dto.request.ChargePaymentInfo;
+import whitekim.practice.payment.dto.response.RespPaymentInfo;
+import whitekim.practice.payment.service.PaymentService;
+import whitekim.practice.payment.type.PaymentStatus;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -34,6 +38,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 public class PracticeOutboxTest {
     @Autowired
     private OrderService orderService;        // 주문
+
+    @Autowired
+    private PaymentService paymentService;    // 결제
 
     @Autowired
     private OutboxService outboxService;      // 아웃박스 이벤트
@@ -79,20 +86,32 @@ public class PracticeOutboxTest {
         Long itemId = itemService.registerItemInfo(itemForm);
         Long orderId = orderService.processOrder(new ReqOrderInfo(itemId, memberId, 1L));
 
+        // 결제 생성
+        paymentService.chargePayment(new ChargePaymentInfo(BigDecimal.valueOf(1000), memberId, orderId));
+
         // 주문 및 결제요청 이벤트 생성 여부 확인
         List<ResOutboxEventInfo> requestPaymentEvent  =
                 outboxService.getEventListbyName("order-request-payment-event");
 
+        List<ResOutboxEventInfo> paymentSuccessEvent  =
+                outboxService.getEventListbyName("payment-success-event");
+
         RespOrderInfo orderInfo = orderService.getOrderInfo(orderId);
 
         assertThat(requestPaymentEvent.size()).isEqualTo(1);
+        assertThat(paymentSuccessEvent.size()).isEqualTo(1);
+
         assertThat(orderInfo.orderStatus()).isEqualTo(OrderStatus.WAITING);
+
+        RespPaymentInfo paymentInfo = paymentService.getAllPaymentInfo().getFirst();
+        assertThat(paymentInfo.idempotentKey()).isEqualTo(IdempotencyKeyUtils.generateKey(orderId));
+        assertThat(paymentInfo.status()).isEqualTo(PaymentStatus.CONFIRM);
     }
 
 
     // T2	주문 트랜잭션 롤백	Order와 Outbox 모두 미반영 - 4-1
     @Test
-    void rollbackOrderAndOutbox_T1() {
+    void rollbackOrderAndOutbox_T2_1() {
         config.changePaymentState(false);
 
         JoinMember joinMember = new JoinMember("test", "test@test.com");
@@ -112,7 +131,24 @@ public class PracticeOutboxTest {
         assertThat(orderService.getAllOrderInfo().size()).isEqualTo(0);
     }
 
-    // T2-1 아웃박스를 직접 호출
+    // 주문 도중 상태 변경으로 결제 실패처리
+    @Test
+    void failedToPaymentProcess_T2_1() {
+        JoinMember joinMember = new JoinMember("test", "test@test.com");
+        RegisterItemForm itemForm = new RegisterItemForm(1L, "사과", BigDecimal.valueOf(1000));
+
+        Long memberId = memberService.joinMember(joinMember);
+        Long itemId = itemService.registerItemInfo(itemForm);
+        Long orderId = orderService.processOrder(new ReqOrderInfo(itemId, memberId, 1L));
+
+        // 주문 및 결제요청 이벤트 생성 여부 확인
+        List<ResOutboxEventInfo> requestPaymentEvent  =
+                outboxService.getEventListbyName("order-request-payment-event");
+
+        assertThat(requestPaymentEvent.size()).isEqualTo(1);
+    }
+
+    // T2-2 아웃박스를 직접 호출
     @Test
     void callCreateEventNotInOtherTransaction() {
         JoinMember joinMember = new JoinMember("test", "test@test.com");

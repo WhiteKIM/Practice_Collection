@@ -84,11 +84,6 @@ public class OrderService implements OrderGetStatusApi {
             throw new NotEnoughItemStockException(order.getItemId(), orderInfo.purchaseCount());
         }
 
-        //@NOTE : 테스트용도
-        if(!config.isAvailableProcessPayment()) {
-            throw new RuntimeException();
-        }
-
         // 메시지 키 생성
         String key = IdempotencyKeyUtils.generateKey(order.getId());
         OrderRequestPaymentEvent requestPaymentEvent = new OrderRequestPaymentEvent(order.getId(), order.getMemberId(), purchasePrice);
