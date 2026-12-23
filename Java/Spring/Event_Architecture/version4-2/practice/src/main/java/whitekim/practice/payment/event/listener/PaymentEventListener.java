@@ -1,0 +1,72 @@
+package whitekim.practice.payment.event.listener;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.support.KafkaHeaders;
+import org.springframework.messaging.handler.annotation.Header;
+import org.springframework.messaging.handler.annotation.Payload;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
+import whitekim.practice.order.api.OrderGetStatusApi;
+import whitekim.practice.outbox.api.OutboxEventSelectApi;
+import whitekim.practice.outbox.dto.response.ResOutboxEventInfo;
+import whitekim.practice.payment.exception.InvalidPaymentException;
+import whitekim.practice.payment.dto.request.ChargePaymentInfo;
+import whitekim.practice.common.event.OrderRequestPaymentEvent;
+import whitekim.practice.payment.service.PaymentService;
+
+import java.util.List;
+import java.util.Objects;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class PaymentEventListener {
+    private final PaymentService paymentService;
+    private final OrderGetStatusApi orderGetStatusApi;
+
+    private final OutboxEventSelectApi outboxEventSelectApi;
+
+    // 결제처리 진행
+    @KafkaListener(topics = "order-request-payment-event")
+    public void handleProcessPayment(
+            @Payload OrderRequestPaymentEvent requestEvent,
+            @Header(KafkaHeaders.RECEIVED_KEY) String paymentKey
+    ) {
+        log.info("[Payment] 결제 처리 진행 | 주문ID : {}, 청구금액 : {}", requestEvent.orderId(), requestEvent.chargeAmount());
+        log.info("[Payment] 결제 처리 진행 | 카프카키 : {}", paymentKey);
+
+        if(!isExistEvent("order-request-payment-event", paymentKey)) {
+            // 이벤트 발행 성공, 트랜잭션 처리 실패
+            log.info("[Payment] 저장된 주문 이벤트가 존재하지 않습니다. | 주문ID : {}, 청구금액 : {}", requestEvent.orderId(), requestEvent.chargeAmount());
+            return;
+        }
+
+        if(orderGetStatusApi.getOrderStatus(requestEvent.orderId())) {
+            // 중복 발행 의심
+            log.info("[Payment] 이미 결제가 완료된 주문정보입니다. | 주문ID : {}, 청구금액 : {}", requestEvent.orderId(), requestEvent.chargeAmount());
+            return;
+        }
+
+        try {
+            paymentService.chargePayment(new ChargePaymentInfo(requestEvent.chargeAmount(), requestEvent.memberId(), requestEvent.orderId()));
+        } catch (InvalidPaymentException e) {
+            log.info("[Payment] 결제 처리 진행 중 오류 발생");
+        }
+    }
+
+    /**
+     * 이벤트 저장여부 조회
+     * @param eventName - 이벤트명
+     * @param key       - 비교 멱등키
+     * @return
+     */
+    private boolean isExistEvent(String eventName, String key) {
+        List<ResOutboxEventInfo> eventList = outboxEventSelectApi.getEventListbyName(eventName);
+
+        return eventList.stream()
+                .map(ResOutboxEventInfo::idempotentKey)
+                .anyMatch(k -> k.equals(key));
+    }
+}
